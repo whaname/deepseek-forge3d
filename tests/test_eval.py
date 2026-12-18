@@ -73,6 +73,7 @@ def test_run_bench_with_reference_and_report(tmp_path, settings, registry):
         tasks_path=str(tasks_path),
         backend_label="mock-test",
     )
+    assert result.rows[0]["task_id"] == "hs_ref"
     assert (out_dir / "results.json").exists()
     assert (out_dir / "results.csv").exists()
     assert (out_dir / "report.md").exists()

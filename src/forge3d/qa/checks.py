@@ -175,7 +175,6 @@ def evaluate_scene(
     # ---- scale ------------------------------------------------------------
     scale_findings: list[QAFinding] = []
     scale_score = 1.0
-    scale_target: tuple[str, float] | None = None
     height_range = priors.get("height_m")
     hmin, hmax = (float(height_range[0]), float(height_range[1])) if height_range and len(height_range) == 2 else (None, None)
 
@@ -190,7 +189,6 @@ def evaluate_scene(
                 parts.append(abs(act - exp) / allowed)
             worst = max(parts)
             scale_score = 1.0 if worst <= 1.0 else _clamp(1.0 / worst)
-            scale_target = ("dimensions", worst)
             if worst > 1.0:
                 scale_findings.append(
                     QAFinding(
@@ -201,7 +199,6 @@ def evaluate_scene(
                     )
                 )
     elif hmin is not None and hmax is not None:
-        scale_target = ("height", height)
         if height <= 0:
             scale_score = 0.0
             scale_findings.append(QAFinding(code="scale_out_of_range", severity="critical", message="asset has zero height", suggestion="regenerate geometry"))
@@ -220,7 +217,6 @@ def evaluate_scene(
     elif constraints.target_height_m and height > 0:
         error = abs(height - constraints.target_height_m) / constraints.target_height_m
         scale_score = _clamp(1.0 - min(1.0, error / 0.25))
-        scale_target = ("height", height)
         if error > 0.1:
             scale_findings.append(
                 QAFinding(
