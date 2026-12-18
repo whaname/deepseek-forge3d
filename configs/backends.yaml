@@ -1,0 +1,294 @@
+# Forge3D backend registry.
+#
+# Every backend is an *external* project reached through a process boundary:
+#   kind: http      -> POST /v1/generate (see servers/README.md)
+#   kind: command   -> run a CLI, collect a mesh/STEP artifact
+#   kind: cadquery  -> in-process, sandboxed CadQuery script
+#   kind: blender   -> `blender -b --python` for retopo/UV/rig/export
+#   kind: mock      -> deterministic procedural geometry, no GPU, used by tests
+#
+# `commercial_ok`: yes = permissive/clear, review = legal review required,
+# no = non-commercial or research-only. This is a routing hint, not legal advice.
+#
+# `commit` pins the upstream revision this adapter was written against.
+# Refresh with: python scripts/pin_backends.py
+version: 1
+updated: "2026-12-18"
+
+backends:
+  mock:
+    display_name: "Procedural mock (CPU)"
+    kind: mock
+    upstream: null
+    commit: null
+    license: "Apache-2.0"
+    license_class: permissive
+    commercial_ok: "yes"
+    region_restrictions: []
+    tasks: [face, body, hard_surface, general_object, scene, texture]
+    modalities: [text, image]
+    outputs: [mesh, scene]
+    vram_gb: 0
+    quality: 0.35
+    speed: 1.0
+    notes: "Deterministic primitives for CI, demos and contract tests. Not a production generator."
+
+  trellis2:
+    display_name: "Microsoft TRELLIS.2 (4B)"
+    kind: http
+    upstream: "microsoft/TRELLIS.2"
+    commit: "75fbf0183001ed9876c8dbb35de6b68552ee08bd"
+    license: "MIT"
+    license_class: permissive
+    commercial_ok: "yes"
+    region_restrictions: []
+    tasks: [general_object, face, hard_surface, texture]
+    modalities: [image, text]
+    outputs: [mesh, pbr, gaussian]
+    vram_gb: 24
+    quality: 0.97
+    speed: 0.45
+    endpoint_env: FORGE3D_TRELLIS2_URL
+    default_endpoint: "http://127.0.0.1:8101"
+    notes: "Best permissive general image-to-3D. O-Voxel handles open surfaces and internal structure. 1536^3 ~60s on H100. No rig, no semantic parts."
+
+  hunyuan3d21:
+    display_name: "Tencent Hunyuan3D 2.1"
+    kind: http
+    upstream: "Tencent-Hunyuan/Hunyuan3D-2.1"
+    commit: "82920d643c0dc2f7bfd7255f45f62d386edfe60c"
+    license: "Tencent Community License"
+    license_class: restricted
+    commercial_ok: "review"
+    region_restrictions: [EU, UK, South Korea]
+    tasks: [general_object, hard_surface, texture]
+    modalities: [image, text]
+    outputs: [mesh, pbr]
+    vram_gb: 29
+    quality: 0.95
+    speed: 0.25
+    endpoint_env: FORGE3D_HUNYUAN3D_URL
+    default_endpoint: "http://127.0.0.1:8102"
+    notes: "Production PBR textures and hole-free shapes; heavy deps (custom rasterizer, mesh painter). Shape-only fits 10GB."
+
+  hunyuan3d_part:
+    display_name: "Tencent Hunyuan3D-Part"
+    kind: http
+    upstream: "Tencent-Hunyuan/Hunyuan3D-Part"
+    commit: "e96be065375438962375b55326416291342958a7"
+    license: "Tencent Community License"
+    license_class: restricted
+    commercial_ok: "review"
+    region_restrictions: [EU, UK, South Korea]
+    tasks: [scene, hard_surface]
+    modalities: [mesh, image]
+    outputs: [parts, mesh]
+    vram_gb: 16
+    quality: 0.9
+    speed: 0.4
+    endpoint_env: FORGE3D_HUNYUAN3D_PART_URL
+    default_endpoint: "http://127.0.0.1:8107"
+    notes: "Part segmentation + part generation. Glue for assembly graphs; young project, verify output topology."
+
+  triposg:
+    display_name: "TripoSG (1.5B)"
+    kind: http
+    upstream: "VAST-AI-Research/TripoSG"
+    commit: "fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c"
+    license: "MIT"
+    license_class: permissive
+    commercial_ok: "yes"
+    region_restrictions: []
+    tasks: [general_object, hard_surface]
+    modalities: [image]
+    outputs: [mesh]
+    vram_gb: 12
+    quality: 0.86
+    speed: 0.8
+    endpoint_env: FORGE3D_TRIPOSG_URL
+    default_endpoint: "http://127.0.0.1:8103"
+    notes: "Cheap first tier: untextured high-res geometry in 8-12GB. Texture and rig are downstream stages."
+
+  sam3d_objects:
+    display_name: "Meta SAM 3D Objects"
+    kind: http
+    upstream: "facebookresearch/sam-3d-objects"
+    commit: "f91db411c50efee93d8db7aeb323885650f6f722"
+    license: "SAM License"
+    license_class: restricted
+    commercial_ok: "review"
+    region_restrictions: []
+    tasks: [general_object, scene]
+    modalities: [image]
+    outputs: [mesh, gaussian, parts]
+    vram_gb: 24
+    quality: 0.92
+    speed: 0.5
+    endpoint_env: FORGE3D_SAM3DOBJECTS_URL
+    default_endpoint: "http://127.0.0.1:8108"
+    notes: "Object/scene reconstruction with segmentation masks. Strong for in-the-wild objects; license review required."
+
+  sam3d_body:
+    display_name: "Meta SAM 3D Body (MHR)"
+    kind: http
+    upstream: "facebookresearch/sam-3d-body"
+    commit: "b5c765a0d89d789985e186d396315e7590887b94"
+    license: "SAM License"
+    license_class: restricted
+    commercial_ok: "review"
+    region_restrictions: []
+    tasks: [body, face]
+    modalities: [image, keypoints, mask]
+    outputs: [mesh, rig, params]
+    vram_gb: 16
+    quality: 0.95
+    speed: 0.7
+    endpoint_env: FORGE3D_SAM3DBODY_URL
+    default_endpoint: "http://127.0.0.1:8104"
+    notes: "SOTA single-image full-body HMR on MHR. Promptable with 2D keypoints/masks. Body/feet/hands; head detail still needs a face stage."
+
+  lam:
+    display_name: "Alibaba LAM (animatable Gaussian head)"
+    kind: http
+    upstream: "aigc3d/LAM"
+    commit: "339573649dd93df4cba8093a964e85a80d1b61f3"
+    license: "Apache-2.0 (code); weight license separate"
+    license_class: permissive
+    commercial_ok: "review"
+    region_restrictions: []
+    tasks: [face]
+    modalities: [image]
+    outputs: [gaussian, mesh, rig, blendshapes]
+    vram_gb: 12
+    quality: 0.93
+    speed: 0.9
+    endpoint_env: FORGE3D_LAM_URL
+    default_endpoint: "http://127.0.0.1:8105"
+    notes: "One-shot animatable head in seconds. Gaussian output; mesh export path (MeshLAM) is newer. Check LICENSE_WEIGHT."
+
+  deca:
+    display_name: "DECA (FLAME)"
+    kind: http
+    upstream: "YadiraF/DECA"
+    commit: "a11554ae2a2b0f3998cf1fa94dd4db03babb34a2"
+    license: "MPI non-commercial"
+    license_class: noncommercial
+    commercial_ok: "no"
+    region_restrictions: []
+    tasks: [face]
+    modalities: [image]
+    outputs: [mesh, params, blendshapes]
+    vram_gb: 8
+    quality: 0.84
+    speed: 0.9
+    endpoint_env: FORGE3D_DECA_URL
+    default_endpoint: "http://127.0.0.1:8109"
+    notes: "Reliable FLAME expression/detail baseline. Research-only weights; fixed FLAME topology, no hair/teeth."
+
+  smplx:
+    display_name: "SMPL-X body model"
+    kind: command
+    upstream: "vchoutas/smplx"
+    commit: "1265df7ba545e8b00f72e7c557c766e15c71632f"
+    license: "SMPL-X research license"
+    license_class: noncommercial
+    commercial_ok: "no"
+    region_restrictions: []
+    tasks: [body, face]
+    modalities: [params]
+    outputs: [mesh, rig]
+    vram_gb: 0
+    quality: 0.8
+    speed: 1.0
+    command: ["python", "scripts/smplx_forward.py", "--params", "{params_json}", "--out", "{out}"]
+    notes: "Parametric body with joints. Requires registration + model files. Commercial use needs a Max Planck license."
+
+  cadrecode:
+    display_name: "CAD-Recode v1.5"
+    kind: http
+    upstream: "filaPro/cad-recode"
+    commit: "03e3262119b38939feaa44b8368ad8db99243d47"
+    license: "CC BY-NC 4.0"
+    license_class: noncommercial
+    commercial_ok: "no"
+    region_restrictions: []
+    tasks: [hard_surface]
+    modalities: [pointcloud, image]
+    outputs: [cadquery_code, step, mesh]
+    vram_gb: 8
+    quality: 0.88
+    speed: 0.6
+    endpoint_env: FORGE3D_CADRECODE_URL
+    default_endpoint: "http://127.0.0.1:8106"
+    notes: "Point cloud -> CadQuery code. Exact-ish parametric output. Research-only license; limited to CAD-like objects."
+
+  text2cad:
+    display_name: "Text2CAD"
+    kind: http
+    upstream: "SadilKhan/Text2CAD"
+    commit: "669a81472ede2269837c22a4d00070eaac360c82"
+    license: "CC BY-NC-SA 4.0"
+    license_class: noncommercial
+    commercial_ok: "no"
+    region_restrictions: []
+    tasks: [hard_surface]
+    modalities: [text]
+    outputs: [cad_sequence, mesh]
+    vram_gb: 8
+    quality: 0.72
+    speed: 0.7
+    endpoint_env: FORGE3D_TEXT2CAD_URL
+    default_endpoint: "http://127.0.0.1:8110"
+    notes: "Text -> CAD construction sequence. Research-grade, simple parts only."
+
+  cadquery:
+    display_name: "CadQuery / OCCT (deterministic kernel)"
+    kind: cadquery
+    upstream: "CadQuery/cadquery"
+    commit: "037c089c891b346ef7522dafad7cbea5d933f960"
+    license: "Apache-2.0"
+    license_class: permissive
+    commercial_ok: "yes"
+    region_restrictions: []
+    tasks: [hard_surface]
+    modalities: [text, params]
+    outputs: [step, stl, mesh]
+    vram_gb: 0
+    quality: 0.99
+    speed: 0.9
+    notes: "Exact B-rep, STEP export, millimetre precision. LLM writes a restricted script; executed in a subprocess sandbox."
+
+  blender:
+    display_name: "Blender (retopo / UV / rig / bake)"
+    kind: blender
+    upstream: "blender/blender"
+    commit: null
+    license: "GPL-2.0+"
+    license_class: copyleft
+    commercial_ok: "review"
+    region_restrictions: []
+    tasks: [face, body, general_object, scene]
+    modalities: [mesh]
+    outputs: [mesh, rig, uv, render]
+    vram_gb: 0
+    quality: 0.9
+    speed: 0.5
+    notes: "Called as a separate process; Forge3D does not link GPL code. Also the bridge used by blender-mcp."
+
+  pymeshlab:
+    display_name: "PyMeshLab (repair/remesh)"
+    kind: command
+    upstream: "cnr-isti-vclab/PyMeshLab"
+    commit: "9c30334547750bcbe7126278b16739349643d04b"
+    license: "GPL-3.0"
+    license_class: copyleft
+    commercial_ok: "review"
+    region_restrictions: []
+    tasks: [general_object, face, body]
+    modalities: [mesh]
+    outputs: [mesh]
+    vram_gb: 0
+    quality: 0.85
+    speed: 0.8
+    command: ["pymeshlab-cli", "repair", "{mesh}", "{out}"]
+    notes: "Optional repair tier for holes/non-manifold/decimation. CLI boundary only."

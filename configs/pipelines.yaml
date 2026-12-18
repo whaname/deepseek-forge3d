@@ -1,0 +1,124 @@
+# Pipeline templates.
+#
+# The planner does not invent pipelines at runtime. It selects one of these
+# templates, fills typed slots, and lets the executor cascade through
+# `backends` in order. This is the main anti-overthinking mechanism: most
+# requests are compiled, not "reasoned about".
+version: 1
+updated: "2026-12-18"
+
+pipelines:
+  face_avatar:
+    description: "Portrait/head -> animatable head asset with ARKit-style blendshapes."
+    task: face
+    qa_profile: face
+    stages:
+      - id: reconstruct
+        action: reconstruct
+        backends: [lam, deca, sam3d_body, mock]
+        params: { target: head, rig: arkit }
+      - id: refine
+        action: refine
+        backends: [trellis2, mock]
+        optional: true
+        params: { preserve_identity: true, max_triangles: 120000 }
+      - id: rig
+        action: rig
+        backends: [blender, mock]
+        params: { scheme: arkit, blendshapes: 52 }
+      - id: qa
+        action: qa
+        backends: [local]
+        params: { profile: face }
+
+  body_avatar:
+    description: "Photo/video -> rigged full-body avatar; MHR or SMPL-X skeleton."
+    task: body
+    qa_profile: body
+    stages:
+      - id: reconstruct
+        action: reconstruct
+        backends: [sam3d_body, smplx, mock]
+        params: { target: body, rig: auto }
+      - id: refine
+        action: refine
+        backends: [trellis2, hunyuan3d21, mock]
+        optional: true
+        params: { preserve_pose: true, clothed: true }
+      - id: retopo
+        action: retopo
+        backends: [blender, local]
+        optional: true
+        params: { target_quads: true }
+      - id: rig
+        action: rig
+        backends: [blender, mock]
+        params: { scheme: auto }
+      - id: qa
+        action: qa
+        backends: [local]
+        params: { profile: body }
+
+  hard_surface_cad:
+    description: "Text/dimensions -> exact B-rep -> STEP + tessellated GLB."
+    task: hard_surface
+    qa_profile: hard_surface
+    stages:
+      - id: cad
+        action: cad
+        backends: [cadquery, cadrecode, text2cad, mock]
+        params: { export: [step, stl, glb], tolerance_mm: 0.1 }
+      - id: validate
+        action: validate_cad
+        backends: [local]
+        params: { require_step: true }
+      - id: qa
+        action: qa
+        backends: [local]
+        params: { profile: hard_surface }
+
+  general_object:
+    description: "Image/text -> draft geometry -> PBR -> repair -> QA. Cheap-first cascade."
+    task: general_object
+    qa_profile: general
+    stages:
+      - id: draft
+        action: generate
+        backends: [triposg, trellis2, hunyuan3d21, mock]
+        params: { texture: false, quality: draft }
+      - id: texture
+        action: texture
+        backends: [trellis2, hunyuan3d21, mock]
+        optional: true
+        params: { pbr: true }
+      - id: repair
+        action: repair
+        backends: [local, pymeshlab]
+        params: { watertight: true, remove_floaters: true }
+      - id: qa
+        action: qa
+        backends: [local]
+        params: { profile: general }
+
+  scene_assembly:
+    description: "Scene/assembly -> part segmentation -> per-part generation -> assembly graph."
+    task: scene
+    qa_profile: scene
+    stages:
+      - id: generate
+        action: generate
+        backends: [hunyuan3d_part, trellis2, triposg, mock]
+        params: { per_part: true, prompt_key: scene }
+      - id: segment
+        action: segment
+        backends: [hunyuan3d_part, local]
+        optional: true
+        params: { min_parts: 2 }
+      - id: assemble
+        action: assemble
+        backends: [local]
+        params: { units: m }
+      - id: qa
+        action: qa
+        backends: [local]
+        params: { profile: scene }

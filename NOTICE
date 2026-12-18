@@ -1,0 +1,11 @@
+Forge3D
+Copyright 2026 Forge3D contributors
+
+This product orchestrates third-party open-source projects. Forge3D itself is
+licensed under the Apache License, Version 2.0. Third-party projects, model
+weights and datasets keep their own licenses. See docs/LICENSES.md and
+configs/backends.yaml before commercial use.
+
+No third-party source code or model weights are vendored in this repository.
+Backends are integrated through documented HTTP, command-line or container
+boundaries. Upstream pins are recorded with commit SHAs for reproducibility.

@@ -1,0 +1,46 @@
+# QA profiles. Scores are 0..1; `threshold` is the pass line.
+# `critical` checks fail the run outright regardless of total score.
+version: 1
+updated: "2026-12-18"
+
+profiles:
+  draft:
+    threshold: 0.55
+    weights: { integrity: 0.5, triangles: 0.3, materials: 0.2 }
+    critical: [integrity]
+
+  face:
+    threshold: 0.75
+    weights: { integrity: 0.30, scale: 0.20, symmetry: 0.15, rig: 0.20, materials: 0.15 }
+    critical: [integrity, scale]
+    priors:
+      height_m: [0.18, 0.32]
+      symmetric_axis: x
+
+  body:
+    threshold: 0.75
+    weights: { integrity: 0.25, scale: 0.20, symmetry: 0.10, rig: 0.25, materials: 0.10, triangles: 0.10 }
+    critical: [integrity, scale]
+    priors:
+      height_m: [1.40, 2.20]
+      symmetric_axis: x
+
+  hard_surface:
+    threshold: 0.80
+    weights: { integrity: 0.30, scale: 0.25, hard_surface: 0.25, materials: 0.10, triangles: 0.10 }
+    critical: [integrity, scale, hard_surface]
+    priors:
+      # Dimensions come from the user's constraints; this is only a fallback.
+      height_m: [0.001, 10.0]
+
+  general:
+    threshold: 0.65
+    weights: { integrity: 0.40, scale: 0.10, materials: 0.20, triangles: 0.15, components: 0.15 }
+    critical: [integrity]
+
+  scene:
+    threshold: 0.65
+    weights: { integrity: 0.25, components: 0.25, scale: 0.15, materials: 0.15, triangles: 0.10, hard_surface: 0.10 }
+    critical: [integrity]
+    priors:
+      height_m: [0.01, 50.0]

@@ -1,0 +1,70 @@
+# DeepSeek capability profile.
+#
+# Current public API (Dec 2026): deepseek-flash and deepseek-v4-pro.
+# Thinking is ON by default; turn it off explicitly for structured stages.
+# Verified against https://api-docs.deepseek.com/ (see docs/REASONING.md).
+version: 1
+updated: "2026-12-18"
+
+api:
+  base_url: "https://api.deepseek.com"
+  api_key_env: DEEPSEEK_API_KEY
+  default_model: deepseek-flash
+  fallback_model: deepseek-v4-pro
+  timeout_s: 90
+
+models:
+  deepseek-flash:
+    family: "DeepSeek-V4.1-Flash"
+    context_tokens: 1000000
+    max_output_tokens: 393216
+    vision: true
+    json_output: true
+    tool_calls: true
+    thinking_default: enabled
+    efforts: [none, low, high, max]
+    notes: "Default workhorse. Vision-capable. Use non-thinking for routing/compilation."
+  deepseek-v4-pro:
+    family: "DeepSeek-V4-Pro"
+    context_tokens: 1000000
+    max_output_tokens: 393216
+    vision: false
+    json_output: true
+    tool_calls: true
+    thinking_default: enabled
+    efforts: [none, low, high, max]
+    notes: "Stronger reasoning, no image input. Reserved for hard repair/critic escalations."
+
+# Reasoning is a budgeted resource, not a default.
+policy:
+  stage_effort:
+    route: none          # rules first; low only when genuinely ambiguous
+    compile: none        # deterministic pipeline selection
+    plan: none           # templates first; low only for novel slots
+    repair_plan: low     # one failure
+    critic: high         # two failures or production tier
+    explain: none
+  budgets:
+    max_llm_calls: 4
+    max_reasoning_tokens: 2048
+    max_output_tokens: 4096
+    deadline_s: 180
+    max_repair_rounds: 2
+    max_plan_tokens: 500
+  escalation:
+    # Only escalate on evidence (QA failure), never pre-emptively.
+    - after_failures: 1
+      effort: low
+      model: deepseek-flash
+    - after_failures: 2
+      effort: high
+      model: deepseek-v4-pro
+  cache:
+    enabled: true
+    ttl_s: 86400
+  # Hard stop rules. Any one of these ends deliberation.
+  stop_when:
+    - qa_passed
+    - no_improvement_for_rounds: 1
+    - budget_exhausted
+    - confidence_at_least: 0.85

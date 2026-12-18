@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+.deps/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Forge3D runtime
+runs/
+bench/results/
+cache/
+*.log
+
+# Model weights / large assets
+weights/
+checkpoints/
+models/*.safetensors
+models/*.ckpt
+models/*.pth
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.stl
+*.step
+*.stp
+!tests/fixtures/**/*.glb
+
+# Secrets
+.env
+.env.local
+*.key
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,mesh]"
+      - name: Compile check
+        run: python -m compileall -q src tests scripts
+      - name: Run tests
+        run: python -m pytest
+        env:
+          PYTHONPATH: src
+      - name: Offline config checks
+        run: |
+          python scripts/pin_backends.py --offline
+          python scripts/check_deepseek.py
+      - name: CLI smoke (CPU mock)
+        run: |
+          forge3d doctor
+          forge3d plan "做一个80x40x6mm的铝合金支架，带四个安装孔，公差0.1mm" --no-llm --json > /tmp/plan.json
+          forge3d run "做一个陶瓷杯子玩具" --no-llm --backend mock --json > /tmp/run.json
+          forge3d bench --tasks bench/tasks.yaml --backend mock --out bench/results/ci --label ci-smoke --json
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check src tests scripts

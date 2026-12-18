@@ -1,0 +1,122 @@
+# Forge3D benchmark task suite (seed set).
+#
+# The suite is intentionally model-agnostic: every task is routed, compiled,
+# executed and QA-gated the same way regardless of which backend answers.
+# Add `reference: relative/path/to/reference.glb` to any task to enable
+# Chamfer / F-score / normal-consistency / bbox-IoU / scale-error metrics.
+#
+# Run:  forge3d bench --tasks bench/tasks.yaml --backend mock --out bench/results/demo
+# See:  docs/EVAL.md for the baseline protocol and reporting rules.
+version: 1
+updated: "2026-12-18"
+
+tasks:
+  # ---- hard surface / CAD ------------------------------------------------
+  - id: hs_bracket_mm
+    kind: hard_surface
+    prompt: "做一个80x40x6mm的铝合金支架，带四个安装孔，公差0.1mm"
+    constraints:
+      dimensions_mm: { width: 80, depth: 40, height: 6 }
+      tolerance_mm: 0.1
+    notes: "Exact dimensions are checked by QA scale; STEP presence required only when requested."
+  - id: hs_bracket_step
+    kind: hard_surface
+    prompt: "make a 60x30x5 mm steel mounting bracket with 4 holes, export STEP, tolerance 0.05mm"
+    constraints:
+      dimensions_mm: { width: 60, depth: 30, height: 5 }
+      tolerance_mm: 0.05
+      exports: [glb, step]
+    notes: "Hard requirement: a real STEP artifact. Mock must fail this task; CAD backends must pass."
+  - id: hs_enclosure_print
+    kind: hard_surface
+    prompt: "Design a 120x80x25 mm electronics enclosure, 2mm wall, 3D printable, export STL and STEP"
+    constraints:
+      dimensions_mm: { width: 120, depth: 80, height: 25 }
+      exports: [glb, stl, step]
+    notes: "Tests wall thickness reasoning and print orientation; reference answer is a STEP fixture."
+  - id: hs_gear
+    kind: hard_surface
+    prompt: "做一个模数 2、齿数 20 的直齿轮，中心孔径 10mm，导出 STEP"
+    constraints:
+      exports: [glb, step]
+    notes: "Parametric gear; currently no open text-to-CAD model is reliable here - good gap probe."
+
+  # ---- face ---------------------------------------------------------------
+  - id: face_arkit
+    kind: face
+    prompt: "做一个有表情的数字人头像，ARKit 52 blendshapes，中性表情"
+    constraints:
+      rig: arkit
+      target_height_m: 0.25
+    notes: "Checks rig scheme and blendshape count (QA rig check)."
+  - id: face_photo_zh
+    kind: face
+    prompt: "用这张自拍生成可驱动的数字人脸，需要口型和眨眼"
+    constraints:
+      rig: arkit
+      target_height_m: 0.24
+    notes: "Image-driven path; without an image this should be flagged, not silently invented."
+  - id: face_stylized
+    kind: face
+    prompt: "stylized game character head, hand-painted look, ARKit blendshapes, max 120k triangles"
+    constraints:
+      rig: arkit
+      max_triangles: 120000
+    notes: "Budget + style probe."
+
+  # ---- body ---------------------------------------------------------------
+  - id: body_standing_rig
+    kind: body
+    prompt: "帮我生成一个全身人物模型，站立姿势，需要绑定骨骼"
+    constraints:
+      target_height_m: 1.75
+    notes: "Rigged humanoid at real-world scale."
+  - id: body_photo_pose
+    kind: body
+    prompt: "single photo to rigged full-body avatar, A-pose, MHR skeleton"
+    constraints:
+      rig: mhr
+      target_height_m: 1.70
+    notes: "MHR path (SAM 3D Body); compare against SMPL-X fallback."
+  - id: body_clothed
+    kind: body
+    prompt: " clothed character, standing, rigged, 60k triangles, commercial use"
+    constraints:
+      rig: mixamo
+      max_triangles: 60000
+      commercial_use: true
+    notes: "Commercial filter must exclude non-commercial body models (SMPL-X, SAM 3D Body unless licensed)."
+
+  # ---- general object -----------------------------------------------------
+  - id: obj_mug
+    kind: general_object
+    prompt: "做一个陶瓷杯子玩具，水密，用于 3D 打印"
+    constraints:
+      max_triangles: 50000
+    notes: "Watertightness and printable topology."
+  - id: obj_shoe
+    kind: general_object
+    prompt: "a futuristic sneaker with PBR texture, watertight mesh"
+    constraints:
+      target_height_m: 0.12
+    notes: "Texture/PBR stage probe."
+  - id: obj_lowpoly_prop
+    kind: general_object
+    prompt: "low poly stylized treasure chest prop, game ready, under 8k triangles"
+    constraints:
+      max_triangles: 8000
+    notes: "Triangle budget + retopo."
+
+  # ---- scene --------------------------------------------------------------
+  - id: scene_living_room
+    kind: scene
+    prompt: "帮我搭建一个客厅场景，包含沙发和茶几"
+    constraints:
+      part_aware: true
+    notes: "Needs ≥2 mesh nodes with semantic parts (QA components check)."
+  - id: scene_diorama
+    kind: scene
+    prompt: "isometric diorama of a small workshop with table, tools and shelves, parts as separate nodes"
+    constraints:
+      part_aware: true
+    notes: "Part-aware generation and assembly graph."
